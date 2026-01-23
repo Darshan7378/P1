@@ -4,18 +4,18 @@ import User from "../models/userModel.js";
 import { refreshToken } from "../controllers/authController.js";
 
 export const verifyToken = async (req, res, next) => {
-  // const accessToken = req.cookies.access_token;
-  // const refreshToken = req.cookies.refresh_token;
+  // Check for the authorization header
   if (!req.headers.authorization) {
     return next(errorHandler(403, "bad request no header provided"));
   }
 
+  // Extract tokens from the Authorization header
   const refreshToken = req.headers.authorization.split(" ")[1].split(",")[0];
   const accessToken = req.headers.authorization.split(" ")[1].split(",")[1];
 
   if (!accessToken) {
+    // Logic for when only a refresh token is present
     if (!refreshToken) {
-      // res.clearCookie('access_token',"refresh_token")
       return next(errorHandler(401, "You are not authenticated"));
     }
 
@@ -45,28 +45,27 @@ export const verifyToken = async (req, res, next) => {
         { refreshToken: newRefreshToken }
       );
 
-      req.user = decoded.id; //setting req.user so that next middleware in this cycle can acess it
+      req.user = decoded.id; 
       next();
     } catch (error) {
       console.log(error);
       next(error);
     }
   } else {
+    // Logic for verifying an existing access token
     try {
       const decoded = jwt.verify(accessToken, process.env.ACCESS_TOKEN);
-      req.user = decoded.id; //setting req.user so that next middleware in this cycle can acess it
+      req.user = decoded.id; 
       next();
     } catch (error) {
+      // START OF IMPROVED ERROR HANDLING
       if (error.name === "TokenExpiredError") {
-        if (!refreshToken) {
-          return next(errorHandler(401, "You are not authenticated"));
-        }
-
-        // Access token expired, try to refresh it
-        //try to refresh it
+        // Explicitly tell the frontend the token expired so it can call the refresh endpoint
+        return next(errorHandler(401, "Access token expired")); 
       } else {
-        next(errorHandler(403, "Token is not valid"));
+        return next(errorHandler(403, "Token is not valid"));
       }
+      // END OF IMPROVED ERROR HANDLING
     }
   }
 };
